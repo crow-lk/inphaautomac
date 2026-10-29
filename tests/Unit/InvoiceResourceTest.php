@@ -251,7 +251,7 @@ it('adds multiple items and services from the inline pickers without replacing e
         ->and($livewire->data['credit_balance'])->toBe(550.0);
 });
 
-it('renders editable job rows as a table with the current line total', function () {
+it('renders collapsible job rows with editable fields and the current line total', function () {
     config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
     Illuminate\Support\Facades\Schema::create('items', function ($table) {
         $table->id();
@@ -270,7 +270,8 @@ it('renders editable job rows as a table with the current line total', function 
     Livewire\Livewire::test(InvoiceItemsTablePreview::class, ['rows' => ['new' => [
         'item_id' => 1, 'service_id' => null, 'is_item' => true, 'is_service' => false,
         'quantity' => 2, 'price' => 150, 'warranty_available' => false, 'warranty_type' => null,
-    ]]])->assertSeeHtml('<table')->assertSee('Item / service')->assertSee('Total (LKR)')
+    ]]])->assertSeeHtml('x-data="{ expanded: false }"')->assertSeeHtml('x-show="expanded"')
+        ->assertSeeHtml('x-bind:aria-expanded="expanded"')->assertSee('Table test part | Qty 2 | LKR 300.00')->assertSee('Total (LKR)')
         ->assertSee('300.00')->assertSeeHtml('data.items.new.quantity')->assertSeeHtml('data.items.new.price')
         ->set('data.items.new.quantity', 3)->assertSee('450.00')->assertSet('data.amount', 450.0)
         ->call('mountFormComponentAction', 'data.items', 'delete', ['item' => 'new'])
