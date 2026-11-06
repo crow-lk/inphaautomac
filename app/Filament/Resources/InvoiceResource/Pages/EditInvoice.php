@@ -12,6 +12,7 @@ class EditInvoice extends EditRecord
 
     protected function beforeValidate(): void
     {
+        InvoiceResource::validateConfirmedDiscount($this->form->getRawState(), $this->form->getStatePath());
         InvoiceResource::validateConfirmedItems($this->form->getRawState()['items'] ?? [], $this->form->getStatePath());
     }
 

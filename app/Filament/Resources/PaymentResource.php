@@ -129,21 +129,6 @@ class PaymentResource extends Resource
                             ->numeric()
                             ->step(0.01)
                             ->reactive(),
-                        Forms\Components\Checkbox::make('discount_available')
-                            ->label('Is Discount Available?')
-                            ->reactive()
-                            ->afterStateUpdated(function ($state, callable $set) {
-                                // Reset warranty type when checkbox is unchecked
-                                if (!$state) {
-                                    $set('discount', null);
-                                }
-                            }),
-                        Forms\Components\TextInput::make('discount')
-                            ->label('Discount')
-                            ->numeric()
-                            ->reactive()
-                            ->required(fn($get) => $get('discount_available')) // Required if warranty is available
-                            ->disabled(fn($get) => !$get('discount_available')), // Disable if warranty is not available
                     ])->columnSpan(2)->columns(2),
             ])
             ->columns(3);
@@ -152,6 +137,7 @@ class PaymentResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('invoice'))
             ->defaultSort('created_at', 'desc')
             ->columns([
                 TextColumn::make('reference_number')->label('Reference Number')->sortable()->searchable(),

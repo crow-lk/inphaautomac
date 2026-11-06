@@ -82,6 +82,10 @@ class Payment extends Model
     {
         static::creating(function ($payment) {
             $invoice = Invoice::find($payment->invoice_id);
+            if (($payment->discount_source ?? 'invoice') === 'invoice') {
+                $payment->discount_source = 'invoice';
+                $payment->discount_available = false;
+            }
 
             // Calculate the effective amount to reduce from credit balance
             $effectiveAmount = $payment->amount_paid;
@@ -98,6 +102,10 @@ class Payment extends Model
             // Ensure the effective amount does not go below zero
             $effectiveAmount = max(0, $effectiveAmount);
 
+            if ($payment->discount_source === 'invoice') {
+                $payment->discount = $invoice->totalDiscount();
+            }
+
             // Reduce credit balance
             $invoice->decrement('credit_balance', $effectiveAmount);
         });
@@ -105,6 +113,10 @@ class Payment extends Model
         // Adjust credit balance when a payment is updated
         static::updating(function ($payment) {
             $invoice = Invoice::find($payment->invoice_id);
+            if (($payment->discount_source ?? 'invoice') === 'invoice') {
+                $payment->discount_source = 'invoice';
+                $payment->discount_available = false;
+            }
 
             // Calculate the OLD effective amount (what was previously applied)
             $oldPayment = Payment::find($payment->id);
@@ -123,6 +135,10 @@ class Payment extends Model
                 $newEffectiveAmount = $payment->discount + $payment->amount_paid;
             }
             $newEffectiveAmount = max(0, $newEffectiveAmount);
+
+            if ($payment->discount_source === 'invoice') {
+                $payment->discount = $invoice->totalDiscount();
+            }
 
             // Adjust the credit balance by the difference
             $difference = $newEffectiveAmount - $oldEffectiveAmount;

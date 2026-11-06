@@ -15,6 +15,7 @@ class Invoice extends Model
         'model',
         'mileage',
         'amount',
+        'discount',
         'is_km',
         'is_miles',
         'is_invoice',
@@ -26,6 +27,7 @@ class Invoice extends Model
 
     protected $casts = [
         'invoice_date' => 'date',
+        'discount' => 'decimal:2',
     ];
 
     public function invoiceItems()
@@ -48,6 +50,22 @@ class Invoice extends Model
         return $this->hasMany(Payment::class)->active();
     }
 
+    public function totalDiscount(): float
+    {
+        return (float) $this->discount + (float) $this->invoiceItems()
+            ->where(fn ($query) => $query->where('is_item', true)->orWhere('is_service', true))
+            ->sum('discount');
+    }
+
+    public function syncPaymentDiscounts(): void
+    {
+        $this->payments()->where('discount_source', 'invoice')->update([
+            'discount' => $this->totalDiscount(),
+            // Job discounts are already included in the invoice amount.
+            'discount_available' => false,
+        ]);
+    }
+
     public function recalculateTotals(): void
     {
         $total = (float) $this->invoiceItems()
@@ -59,6 +77,7 @@ class Invoice extends Model
                 + ($payment->discount_available ? (float) $payment->discount : 0);
         });
 
+        $total = max(0, $total - (float) $this->discount);
         $balance = max(0, $total - $paid);
 
         $this->forceFill([
@@ -68,6 +87,8 @@ class Invoice extends Model
                 ? 'Paid'
                 : ($paid > 0 ? 'Partial Paid' : 'Unpaid'),
         ])->saveQuietly();
+
+        $this->syncPaymentDiscounts();
     }
 
     protected static function booted()
@@ -85,6 +106,7 @@ class Invoice extends Model
                     + ($payment->discount_available ? (float) $payment->discount : 0);
             });
 
+            $total = max(0, $total - (float) $invoice->discount);
             $invoice->amount = $total;
             $invoice->credit_balance = max(0, $total - $paid);
             $invoice->payment_status = $invoice->credit_balance <= 0 && $total > 0
@@ -93,6 +115,7 @@ class Invoice extends Model
         });
 
         static::saved(function ($invoice) {
+            $invoice->syncPaymentDiscounts();
             // Check if the invoice is newly created and has no payments
             if ($invoice->wasRecentlyCreated && $invoice->payments()->count() === 0) {
                 $amount = $invoice->amount; // Use the amount for the message

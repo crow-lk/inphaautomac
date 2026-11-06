@@ -67,9 +67,25 @@ class InvoiceResource extends Resource
             Section::make('Job items')->description('Search or create a part or service, enter its details, then confirm to add it.')
                 ->schema([self::catalogueSelect('item'), self::catalogueSelect('service'), self::itemsRepeater()])->columns(2),
             Section::make('Totals')->schema([
+                Hidden::make('confirmed_discount')->default(0)->dehydrated(false)
+                    ->afterStateHydrated(fn (Hidden $component, Get $get) => $component->state($get('discount') ?? 0)),
+                TextInput::make('discount')->label('Job discount')->prefix('LKR')->numeric()->default(0)
+                    ->required()->minValue(0)->maxValue(fn (Get $get): float => self::itemsTotal($get('items') ?? []))
+                    ->helperText('Click Confirm discount to apply changes before saving.')
+                    ->suffixAction(Action::make('confirmDiscount')->label('Confirm')->button()
+                        ->icon('heroicon-m-check')->color('warning')
+                        ->action(function (TextInput $component, Get $get, Set $set, ?Invoice $record): void {
+                            validator(\Illuminate\Support\Arr::undot([$component->getStatePath() => $get('discount')]), [
+                                $component->getStatePath() => ['required', 'numeric', 'min:0', 'max:'.self::itemsTotal($get('items') ?? [])],
+                            ])->validate();
+                            $set('confirmed_discount', (float) ($get('discount') ?? 0));
+                            $total = max(0.0, self::itemsTotal($get('items') ?? []) - (float) $get('confirmed_discount'));
+                            $set('amount', $total);
+                            $set('credit_balance', self::outstandingBalance($total, $record));
+                        })),
                 TextInput::make('amount')->label('Total amount')->prefix('LKR')->numeric()->default(0)->readOnly(),
                 TextInput::make('credit_balance')->label('To pay')->prefix('LKR')->numeric()->default(0)->readOnly()
-                    ->helperText('Payments and applicable discounts are deducted automatically.'),
+                    ->helperText('Total includes job and line discounts. Payments are deducted automatically.'),
             ])->columns(2),
         ])->columns(1);
     }
@@ -169,11 +185,20 @@ class InvoiceResource extends Resource
                     ->visible(fn (Get $get): bool => (bool) $get('warranty_available'))->dehydratedWhenHidden()->dehydrated(),
             ])
             // The repeater receives the parent Invoice; its child fields receive InvoiceItem.
-            ->afterStateUpdated(function (?array $state, Set $set, ?Invoice $record) {
-                $total = self::itemsTotal($state ?? []);
+            ->afterStateUpdated(function (?array $state, Get $get, Set $set, ?Invoice $record) {
+                $total = max(0.0, self::itemsTotal($state ?? []) - (float) ($get('confirmed_discount') ?? 0));
                 $set('amount', $total);
                 $set('credit_balance', self::outstandingBalance($total, $record));
             });
+    }
+
+    public static function validateConfirmedDiscount(array $data, string $statePath = 'data'): void
+    {
+        if ((float) ($data['discount'] ?? 0) !== (float) ($data['confirmed_discount'] ?? 0)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                $statePath.'.discount' => 'Click Confirm discount before saving the job.',
+            ]);
+        }
     }
 
     public static function validateConfirmedItems(array $items, string $statePath = 'data'): void

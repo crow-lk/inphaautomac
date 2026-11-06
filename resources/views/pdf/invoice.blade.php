@@ -86,7 +86,7 @@
                 @php
                     $summaryItems = $invoice->invoiceItems->filter(fn ($item) => $item->is_item || $item->is_service);
                     $grandTotal = $summaryItems->sum(fn ($item) => ($item->is_service ? 1 : (float) $item->quantity) * (float) $item->price);
-                    $totalDiscount = $summaryItems->sum('discount')
+                    $totalDiscount = (float) $invoice->discount + $summaryItems->sum('discount')
                         + $payments->where('discount_available', true)->sum('discount');
                     $toPay = max(0, $grandTotal - $totalDiscount - $totalPaid);
                 @endphp
