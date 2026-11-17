@@ -43,12 +43,7 @@ class InvoiceResource extends Resource
                 self::exclusiveToggle('is_invoice', 'Job Invoice', 'is_quatation'),
                 self::exclusiveToggle('is_quatation', 'Job Quotation', 'is_invoice'),
                 DatePicker::make('invoice_date')->label('Invoice date')->required()
-                    ->default(fn () => now('Asia/Colombo')->toDateString())
-                    ->afterStateHydrated(function (DatePicker $component, $state, ?Invoice $record): void {
-                        if (blank($state) && $record) {
-                            $component->state($record->created_at?->toDateString());
-                        }
-                    }),
+                    ->default(fn () => now('Asia/Colombo')->toDateString()),
                 Select::make('customer_id')->relationship('customer', 'name')->searchable()->required()->live()
                     ->afterStateUpdated(function (Set $set) {
                         $set('vehicle_id', null);
@@ -340,7 +335,10 @@ class InvoiceResource extends Resource
                     ->color(fn (?string $state): string => match ($state) {
                         'Partial Paid' => 'warning', 'Paid' => 'success', 'Unpaid' => 'danger', default => 'gray',
                     }),
-                Tables\Columns\TextColumn::make('updated_at')->label('Updated')->dateTime()->sortable()->toggleable(),
+                Tables\Columns\TextColumn::make('invoice_date')->label('Invoice date')->date()->toggleable()
+                    ->state(fn (Invoice $record) => $record->invoice_date ?? $record->created_at)
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query
+                        ->orderByRaw('COALESCE(invoice_date, DATE(created_at)) '.($direction === 'asc' ? 'asc' : 'desc'))),
             ])->filters([
                 Tables\Filters\SelectFilter::make('payment_status')->label('Payment status')->options([
                     'Unpaid' => 'Unpaid', 'Partial Paid' => 'Partial Paid', 'Paid' => 'Paid',
