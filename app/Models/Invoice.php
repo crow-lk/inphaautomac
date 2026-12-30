@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log;
-use NotifyLk\Api\SmsApi;
+use App\Services\SmsService;
 
 class Invoice extends Model
 {
@@ -149,9 +149,6 @@ class Invoice extends Model
 
     public static function sendSmsNotificationPaymentReceived($phone, $name, $amount, $invoiceId, $vehicleNo)
     {
-        $api_instance = new SmsApi();
-        $user_id = env('NOTIFYLK_USER_ID');  // Use environment variable for user ID
-        $api_key = env('NOTIFYLK_API_KEY');  // Use environment variable for API key
 
         // Updated message content
         $message = "Dear $name,\n\n" .
@@ -164,19 +161,12 @@ class Invoice extends Model
                 "Thank you for choosing Inpha Auto Mac & Hybrid Care.\n";
 
         $to = $phone;  // Formatted phone number
-        $sender_id = "Inpha Auto";
 
         try {
-            $api_instance->sendSMS(
-                $user_id,
-                $api_key,
-                $message,
-                $to,
-                $sender_id
-            );
+            app(SmsService::class)->queue($to, $message);
         } catch (\Exception $e) {
             // Log the error message
-            Log::error('Exception when calling SmsApi->sendSMS: ' . $e->getMessage());
+            Log::error('SMS queue failed: ' . $e->getMessage());
         }
     }
 }

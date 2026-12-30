@@ -3,6 +3,10 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\CrowDeskSettings;
+use App\Filament\Pages\SmsPackages;
+use App\Filament\Widgets\SmsBalanceWidget;
+use App\Models\SmsPackagePurchase;
 use App\Filament\Resources\InvoiceResource\Widgets\TodayInvIncomeWidget;
 use App\Filament\Resources\BatteryPackResource\Widgets\BatteryPacksOverview;
 use App\Filament\Resources\ModuleResource\Widgets\ModulesOverview;
@@ -14,6 +18,8 @@ use Filament\Pages;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Auth;
 use Filament\Widgets;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -39,6 +45,16 @@ class AdminPanelProvider extends PanelProvider
             ->darkModeBrandLogo(asset('images/logo3.png'))
             ->brandLogoHeight(fn() => Auth::check() ? '60px' : '90px')
             ->favicon(asset('images/logof.png'))
+            ->renderHook(PanelsRenderHook::TOPBAR_BEFORE, function (): string {
+                if (! Schema::hasTable('sms_package_purchases')) {
+                    return '';
+                }
+                $hasCredits = SmsPackagePurchase::where('status', 'active')->where('remaining_sms', '>', 0)
+                    ->where(fn ($query) => $query->whereNull('expires_at')->orWhere('expires_at', '>', now()))->exists();
+                return $hasCredits ? '' : view('filament.sms-zero-balance-banner', ['packagesUrl' => SmsPackages::getUrl()])->render();
+            })
+            ->databaseNotifications()
+            ->databaseNotificationsPolling('30s')
             ->maxContentWidth('Full')
             ->colors([
                 'primary' => Color::Amber,
@@ -54,6 +70,7 @@ class AdminPanelProvider extends PanelProvider
                 TodayInvIncomeWidget::class,
                 BatteryPacksOverview::class,
                 ModulesOverview::class,
+                SmsBalanceWidget::class,
 
             ])
 

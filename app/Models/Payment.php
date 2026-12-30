@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Log; // Import the Log facade
-use NotifyLk\Api\SmsApi;
+use App\Services\SmsService;
 
 class Payment extends Model
 {
@@ -68,10 +68,7 @@ class Payment extends Model
             ."Updated balance: LKR ".number_format($invoice->credit_balance, 2)."\n"
             ."Inpha Auto Mac & Hybrid Care";
         try {
-            app(SmsApi::class)->sendSMS(
-                env('NOTIFYLK_USER_ID'), env('NOTIFYLK_API_KEY'), $message,
-                self::formatPhoneNumber($customer->phone), 'Inpha Auto'
-            );
+            app(SmsService::class)->queue(self::formatPhoneNumber($customer->phone), $message);
             return true;
         } catch (\Throwable $exception) {
             Log::error('Payment reversal SMS failed', ['payment_id' => $this->id, 'error' => $exception->getMessage()]);
@@ -252,9 +249,6 @@ class Payment extends Model
 
     public static function sendSmsNotificationWithCreditBalance($phone, $name, $paymentId, $vehicleNo, $invoiceId, $totalAmount, $paidAmount, $creditBalance, $discount)
     {
-        $api_instance = new SmsApi();
-        $user_id = env('NOTIFYLK_USER_ID');  // Use environment variable for user ID
-        $api_key = env('NOTIFYLK_API_KEY');  // Use environment variable for API key
 
         $message = "Vehicle No: $vehicleNo\n" .
                    "Invoice ID: $invoiceId\n" .
@@ -267,54 +261,34 @@ class Payment extends Model
                    "Thank you for choosing Inpha Auto Mac & Hybrid Care.";
 
         $to = $phone;  // Formatted phone number
-        $sender_id = "Inpha Auto";
 
         try {
-            $api_instance->sendSMS(
-                $user_id,
-                $api_key,
-                $message,
-                $to,
-                $sender_id
-            );
+            app(SmsService::class)->queue($to, $message);
         } catch (\Exception $e) {
             // Log the error message
-            Log::error('Exception when calling SmsApi->sendSMS: ' . $e->getMessage());
+            Log::error('SMS queue failed: ' . $e->getMessage());
         }
     }
 
     public static function sendSmsNotificationPaymentReceived($phone, $name, $amount, $paymentId, $invoiceId)
     {
-        $api_instance = new SmsApi();
-        $user_id = env('NOTIFYLK_USER_ID');  // Use environment variable for user ID
-        $api_key = env('NOTIFYLK_API_KEY');  // Use environment variable for API key
 
         $message = "Your payment of LKR " . number_format($amount, 2) . " for the invoice $invoiceId at Inpha Auto Mac & Hybrid Care has been received successfully.\n" .
                    "Thank you for choosing us!\n" .
                    "Reference ID: $paymentId";
 
         $to = $phone;  // Formatted phone number
-        $sender_id = "Inpha Auto";
 
         try {
-            $api_instance->sendSMS(
-                $user_id,
-                $api_key,
-                $message,
-                $to,
-                $sender_id
-            );
+            app(SmsService::class)->queue($to, $message);
         } catch (\Exception $e) {
             // Log the error message
-            Log::error('Exception when calling SmsApi->sendSMS: ' . $e->getMessage());
+            Log::error('SMS queue failed: ' . $e->getMessage());
         }
     }
 
     public static function sendSmsNotificationOverpayment($phone, $name, $amount, $paymentId, $invoiceId, $overpayment)
     {
-        $api_instance = new SmsApi();
-        $user_id = env('NOTIFYLK_USER_ID');  // Use environment variable for user ID
-        $api_key = env('NOTIFYLK_API_KEY');  // Use environment variable for API key
 
         $message = "Your payment of LKR " . number_format($amount, 2) . " for the invoice $invoiceId at Inpha Auto Mac & Hybrid Care has been received successfully.\n" .
                    "Balance Amount: LKR " . number_format($overpayment, 2) . "\n" .
@@ -322,19 +296,12 @@ class Payment extends Model
                    "Reference ID: $paymentId";
 
         $to = $phone;  // Formatted phone number
-        $sender_id = "Inpha Auto";
 
         try {
-            $api_instance->sendSMS(
-                $user_id,
-                $api_key,
-                $message,
-                $to,
-                $sender_id
-            );
+            app(SmsService::class)->queue($to, $message);
         } catch (\Exception $e) {
             // Log the error message
-            Log::error('Exception when calling SmsApi->sendSMS: ' . $e->getMessage());
+            Log::error('SMS queue failed: ' . $e->getMessage());
         }
     }
 }

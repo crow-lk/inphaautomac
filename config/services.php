@@ -35,4 +35,17 @@ return [
         ],
     ],
 
+    'crowdesk' => [
+        'purchase_token' => env('CROWDESK_PURCHASE_TOKEN'),
+        'base_url' => env('CROWDESK_API_URL', 'https://crowdesk.crowdemo.com/api/v1'),
+        'token' => env('CROWDESK_API_TOKEN'),
+        'send_endpoint' => env('CROWDESK_SMS_SEND_ENDPOINT', '/sms/send'),
+        'sender_id' => env('CROWDESK_SMS_SENDER_ID', 'Inpha Auto'),
+        'sms_driver' => env('CROWDESK_SMS_DRIVER', 'crowdesk'),
+        'sandbox_packages' => [
+            ['id' => 1, 'name' => '1000 SMS', 'sms_count' => 1000, 'price' => 1800, 'currency' => 'LKR', 'validity_days' => null, 'description' => 'SMS notification package with 1000 SMS.'],
+            ['id' => 2, 'name' => '2000 SMS', 'sms_count' => 2000, 'price' => 3600, 'currency' => 'LKR', 'validity_days' => null, 'description' => null],
+        ],
+    ],
+    'payhere' => ['mode' => env('PAYHERE_MODE', 'link')],
 ];
